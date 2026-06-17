@@ -103,6 +103,23 @@ export interface RestorationRecord {
   imageUrl: string;
 }
 
+export interface RestorationPhase {
+  id: string;
+  projectId: string;
+  name: string;
+  startDate: string;
+  endDate?: string;
+  status: 'pending' | 'in-progress' | 'completed';
+  progress: number;
+  responsiblePerson: string;
+  description: string;
+  materials: { name: string; amount: string; unit: string }[];
+  imageUrl: string;
+  acceptanceConclusion?: string;
+  acceptanceDate?: string;
+  acceptancePerson?: string;
+}
+
 export type ReservationStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'completed';
 
 export interface VisitorReservation {
@@ -116,6 +133,9 @@ export interface VisitorReservation {
   status: ReservationStatus;
   createTime: string;
   grottoIds: string[];
+  assignedTimeSlot?: string;
+  recommendedRoute?: string;
+  reviewNote?: string;
 }
 
 export interface VisitorStatistics {

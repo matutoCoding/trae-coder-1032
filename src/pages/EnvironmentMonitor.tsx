@@ -7,9 +7,11 @@ import BarChart from '@/components/charts/BarChart';
 import { StatCard } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { DataTable } from '@/components/ui/DataTable';
-import { mockEnvironmentData, mockWarningRecords, getLatestEnvData } from '@/mock/environment';
+import { mockEnvironmentData, getLatestEnvData } from '@/mock/environment';
+import { warningLevelText, warningStatusText } from '@/mock';
+import { useAppStore } from '@/store/useAppStore';
 import type { Column } from '@/components/ui/DataTable';
-import type { EnvironmentData, WarningRecord } from '@/types';
+import type { WarningRecord } from '@/types';
 
 const grottoNames: Record<string, string> = {
   g001: '莫高窟第17窟',
@@ -22,23 +24,13 @@ const grottoNames: Record<string, string> = {
   g008: '克孜尔千佛洞',
 };
 
-const warningLevelText: Record<string, string> = {
-  info: '提示',
-  warning: '警告',
-  danger: '危险',
-};
-
-const warningStatusText: Record<string, string> = {
-  pending: '待处理',
-  processing: '处理中',
-  resolved: '已处理',
-};
-
 const EnvironmentMonitor = () => {
   const [selectedGrotto] = useState('g001');
-  const [warningRecords, setWarningRecords] = useState<WarningRecord[]>(
-    mockWarningRecords.filter(w => w.type === 'environment')
-  );
+  const { warnings, updateWarningStatus, markWarningAsRead } = useAppStore();
+
+  const envWarnings = useMemo(() => {
+    return warnings.filter(w => w.type === 'environment');
+  }, [warnings]);
 
   const latestData = useMemo(() => {
     return getLatestEnvData(selectedGrotto);
@@ -82,19 +74,13 @@ const EnvironmentMonitor = () => {
   }, []);
 
   const handleWarning = (id: string) => {
-    setWarningRecords(prev =>
-      prev.map(w =>
-        w.id === id
-          ? {
-              ...w,
-              status: 'resolved' as const,
-              handleTime: new Date().toISOString(),
-              handler: '管理员',
-              handleNote: '已采取相应措施，环境参数已恢复正常',
-            }
-          : w
-      )
-    );
+    const target = warnings.find(w => w.id === id);
+    if (target) {
+      if (target.status === 'pending') {
+        markWarningAsRead(id);
+      }
+      updateWarningStatus(id, 'resolved', '已采取相应措施，环境参数已恢复正常');
+    }
   };
 
   const getGaugeStatus = (value: number, min: number, max: number, threshold: number): { status: string; type: 'success' | 'warning' | 'danger' } => {
@@ -166,7 +152,7 @@ const EnvironmentMonitor = () => {
     },
   ];
 
-  const warningTableData = warningRecords.map(w => ({
+  const warningTableData = envWarnings.map(w => ({
     ...w,
     levelText: warningLevelText[w.level],
     statusText: warningStatusText[w.status],
@@ -245,7 +231,7 @@ const EnvironmentMonitor = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { title: '今日预警', value: warningRecords.filter(w => w.status === 'pending').length, unit: '条', icon: Bell, color: 'heritage' as const },
+          { title: '今日预警', value: envWarnings.filter(w => w.status === 'pending').length, unit: '条', icon: Bell, color: 'heritage' as const },
           { title: '在线监测点', value: 8, unit: '个', icon: Activity, color: 'grotto' as const },
           { title: '正常石窟', value: grottoComparisonData.filter(g => g.status === 'normal').length, unit: '处', icon: CheckCircle, color: 'stone' as const },
           { title: '异常石窟', value: grottoComparisonData.filter(g => g.status === 'warning').length, unit: '处', icon: AlertTriangle, color: 'primary' as const },
@@ -270,14 +256,7 @@ const EnvironmentMonitor = () => {
               </div>
               <StatusBadge status={tempStatus.status} type={tempStatus.type} showIcon={false} />
             </div>
-            <GaugeChart
-              value={latestData?.temperature ?? 0}
-              min={15}
-              max={25}
-              threshold={23}
-              color="#CD5C5C"
-              height={180}
-            />
+            <GaugeChart value={latestData?.temperature ?? 0} min={15} max={25} threshold={23} color="#CD5C5C" height={180} />
             <p className="text-xs text-stone-500 mt-2">正常范围: 15°C - 25°C</p>
           </div>
 
@@ -289,14 +268,7 @@ const EnvironmentMonitor = () => {
               </div>
               <StatusBadge status={humidityStatus.status} type={humidityStatus.type} showIcon={false} />
             </div>
-            <GaugeChart
-              value={latestData?.humidity ?? 0}
-              min={40}
-              max={70}
-              threshold={65}
-              color="#556B2F"
-              height={180}
-            />
+            <GaugeChart value={latestData?.humidity ?? 0} min={40} max={70} threshold={65} color="#556B2F" height={180} />
             <p className="text-xs text-stone-500 mt-2">正常范围: 40% - 70%</p>
           </div>
 
@@ -308,14 +280,7 @@ const EnvironmentMonitor = () => {
               </div>
               <StatusBadge status={lightStatus.status} type={lightStatus.type} showIcon={false} />
             </div>
-            <GaugeChart
-              value={latestData?.light ?? 0}
-              min={0}
-              max={5000}
-              threshold={3000}
-              color="#B8860B"
-              height={180}
-            />
+            <GaugeChart value={latestData?.light ?? 0} min={0} max={5000} threshold={3000} color="#B8860B" height={180} />
             <p className="text-xs text-stone-500 mt-2">阈值: ≤ 3000 lux</p>
           </div>
 
@@ -327,14 +292,7 @@ const EnvironmentMonitor = () => {
               </div>
               <StatusBadge status={co2Status.status} type={co2Status.type} showIcon={false} />
             </div>
-            <GaugeChart
-              value={latestData?.co2 ?? 0}
-              min={400}
-              max={2000}
-              threshold={1000}
-              color="#8B4513"
-              height={180}
-            />
+            <GaugeChart value={latestData?.co2 ?? 0} min={400} max={2000} threshold={1000} color="#8B4513" height={180} />
             <p className="text-xs text-stone-500 mt-2">阈值: ≤ 1000 ppm</p>
           </div>
         </div>
@@ -346,13 +304,7 @@ const EnvironmentMonitor = () => {
             <Thermometer className="text-grotto-600" size={20} />
             24小时温湿度趋势
           </h3>
-          <LineChart
-            data={trendData}
-            xKey="time"
-            yKeys={['温度', '湿度']}
-            colors={['#CD5C5C', '#556B2F']}
-            height={280}
-          />
+          <LineChart data={trendData} xKey="time" yKeys={['温度', '湿度']} colors={['#CD5C5C', '#556B2F']} height={280} />
         </div>
 
         <div className="grotto-card p-6">
@@ -360,13 +312,7 @@ const EnvironmentMonitor = () => {
             <Sun className="text-grotto-600" size={20} />
             24小时光照强度
           </h3>
-          <BarChart
-            data={trendData}
-            xKey="time"
-            yKey="光照"
-            color="#B8860B"
-            height={280}
-          />
+          <BarChart data={trendData} xKey="time" yKey="光照" color="#B8860B" height={280} />
         </div>
       </div>
 
@@ -375,13 +321,7 @@ const EnvironmentMonitor = () => {
           <Wind className="text-grotto-600" size={20} />
           24小时CO₂浓度趋势
         </h3>
-        <AreaChart
-          data={trendData}
-          xKey="time"
-          yKey="CO2"
-          color="#8B4513"
-          height={280}
-        />
+        <AreaChart data={trendData} xKey="time" yKey="CO2" color="#8B4513" height={280} />
       </div>
 
       <div className="grotto-card p-6">
@@ -389,12 +329,7 @@ const EnvironmentMonitor = () => {
           <Activity className="text-grotto-600" size={20} />
           各石窟环境对比
         </h3>
-        <DataTable
-          columns={grottoColumns}
-          data={grottoComparisonData}
-          hoverable
-          striped
-        />
+        <DataTable columns={grottoColumns} data={grottoComparisonData} hoverable striped />
       </div>
 
       <div className="grotto-card p-6">
@@ -402,12 +337,7 @@ const EnvironmentMonitor = () => {
           <Bell className="text-grotto-600" size={20} />
           环境预警记录
         </h3>
-        <DataTable
-          columns={envWarningColumns}
-          data={warningTableData}
-          hoverable
-          striped
-        />
+        <DataTable columns={envWarningColumns} data={warningTableData} hoverable striped />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { Search, Filter, Archive, Landmark, MapPin, Calendar, AlertTriangle, Che
 import { DataTable } from '@/components/ui/DataTable';
 import { StatusBadge as StatusBadgeComponent } from '@/components/ui/StatusBadge';
 import { mockGrottoes, mockCulturalRelics, levelText, relicTypeText, relicLevelText, conditionText } from '@/mock';
+import GrottoDetailDrawer from '@/components/grotto/GrottoDetailDrawer';
 import type { Grotto, CulturalRelic } from '@/types';
 import type { Column } from '@/components/ui/DataTable';
 import { cn } from '@/lib/utils';
@@ -13,17 +14,27 @@ const statusConfig: Record<string, { type: 'success' | 'warning' | 'danger'; tex
   repairing: { type: 'danger', text: '修复中', icon: Wrench },
 };
 
+const relicLevelOptions = [
+  { key: 'first', value: '一级文物' },
+  { key: 'second', value: '二级文物' },
+  { key: 'third', value: '三级文物' },
+  { key: 'ordinary', value: '一般文物' },
+];
+
 const GrottoArchive = () => {
   const [activeTab, setActiveTab] = useState<'grottoes' | 'relics'>('grottoes');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [eraFilter, setEraFilter] = useState<string>('');
   const [levelFilter, setLevelFilter] = useState<string>('');
+  const [relicLevelFilter, setRelicLevelFilter] = useState<string>('');
+  const [drawerGrottoId, setDrawerGrottoId] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const eras = useMemo(() => {
     return [...new Set(mockGrottoes.map(g => g.era))];
   }, []);
 
-  const levels = useMemo(() => {
+  const grottoLevels = useMemo(() => {
     return Object.entries(levelText).map(([key, value]) => ({ key, value }));
   }, []);
 
@@ -43,10 +54,10 @@ const GrottoArchive = () => {
       const matchKeyword = searchKeyword === '' || 
         relic.name.includes(searchKeyword) ||
         relic.era.includes(searchKeyword);
-      const matchLevel = levelFilter === '' || relic.level === levelFilter;
+      const matchLevel = relicLevelFilter === '' || relic.level === relicLevelFilter;
       return matchKeyword && matchLevel;
     });
-  }, [searchKeyword, levelFilter]);
+  }, [searchKeyword, relicLevelFilter]);
 
   const relicColumns: Column<CulturalRelic & { typeText: string; levelText: string; conditionText: string }>[] = [
     {
@@ -116,7 +127,13 @@ const GrottoArchive = () => {
   }));
 
   const handleGrottoClick = (grotto: Grotto) => {
-    console.log('跳转到石窟详情:', grotto.id);
+    setDrawerGrottoId(grotto.id);
+    setDrawerOpen(true);
+  };
+
+  const handleDrawerClose = () => {
+    setDrawerOpen(false);
+    setDrawerGrottoId(null);
   };
 
   return (
@@ -151,35 +168,50 @@ const GrottoArchive = () => {
               </div>
 
               {activeTab === 'grottoes' && (
+                <>
+                  <select
+                    value={eraFilter}
+                    onChange={(e) => setEraFilter(e.target.value)}
+                    className="grotto-input w-32"
+                  >
+                    <option value="">全部朝代</option>
+                    {eras.map(era => (
+                      <option key={era} value={era}>{era}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={levelFilter}
+                    onChange={(e) => setLevelFilter(e.target.value)}
+                    className="grotto-input w-32"
+                  >
+                    <option value="">全部级别</option>
+                    {grottoLevels.map(level => (
+                      <option key={level.key} value={level.key}>{level.value}</option>
+                    ))}
+                  </select>
+                </>
+              )}
+
+              {activeTab === 'relics' && (
                 <select
-                  value={eraFilter}
-                  onChange={(e) => setEraFilter(e.target.value)}
+                  value={relicLevelFilter}
+                  onChange={(e) => setRelicLevelFilter(e.target.value)}
                   className="grotto-input w-32"
                 >
-                  <option value="">全部朝代</option>
-                  {eras.map(era => (
-                    <option key={era} value={era}>{era}</option>
+                  <option value="">全部级别</option>
+                  {relicLevelOptions.map(level => (
+                    <option key={level.key} value={level.key}>{level.value}</option>
                   ))}
                 </select>
               )}
 
-              <select
-                value={levelFilter}
-                onChange={(e) => setLevelFilter(e.target.value)}
-                className="grotto-input w-32"
-              >
-                <option value="">全部级别</option>
-                {levels.map(level => (
-                  <option key={level.key} value={level.key}>{level.value}</option>
-                ))}
-              </select>
-
-              {(searchKeyword || eraFilter || levelFilter) && (
+              {(searchKeyword || eraFilter || levelFilter || relicLevelFilter) && (
                 <button
                   onClick={() => {
                     setSearchKeyword('');
                     setEraFilter('');
                     setLevelFilter('');
+                    setRelicLevelFilter('');
                   }}
                   className="text-sm text-grotto-600 hover:text-grotto-800 transition-colors"
                 >
@@ -327,6 +359,12 @@ const GrottoArchive = () => {
           </div>
         )}
       </div>
+
+      <GrottoDetailDrawer
+        grottoId={drawerGrottoId}
+        open={drawerOpen}
+        onClose={handleDrawerClose}
+      />
     </div>
   );
 };
